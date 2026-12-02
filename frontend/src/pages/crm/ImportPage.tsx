@@ -31,6 +31,9 @@ export default function ImportPage() {
   }
 
   const isNotes = path.endsWith("/import-notes");
+  if (isNotes && path.startsWith("/leads") && initialTargetRecordId) {
+    backPath = `/leads/${initialTargetRecordId}`;
+  }
 
   return (
     <CRMImportPage
