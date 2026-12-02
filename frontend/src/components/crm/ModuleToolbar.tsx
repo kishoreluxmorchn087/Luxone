@@ -31,6 +31,7 @@ type ModuleToolbarProps = {
   onMassAction?: (action: "mass-delete" | "mass-update") => void;
   viewMode?: "list" | "table" | "grid" | "kanban" | "chart";
   onViewModeChange?: (mode: "list" | "table" | "grid" | "kanban" | "chart") => void;
+  showViewModeControls?: boolean;
   tableViewFirst?: boolean;
   columns?: Array<{ key: string; label: string; minWidth?: string }>;
   hiddenColumns?: string[];
@@ -86,6 +87,7 @@ export default function ModuleToolbar({
   onMassAction,
   viewMode = "table",
   onViewModeChange,
+  showViewModeControls,
   tableViewFirst = false,
   columns,
   hiddenColumns,
@@ -167,6 +169,7 @@ export default function ModuleToolbar({
   const normalizedModuleName = singularModuleName.toLowerCase();
   const isDealsToolbar = normalizedModuleName === "deal";
   const hidePostSortIconStrip = ["lead", "contact", "account", "deal"].includes(normalizedModuleName);
+  const shouldShowViewModeControls = showViewModeControls ?? !hidePostSortIconStrip;
 
   const primaryActionClass = isDealsToolbar
     ? "cursor-pointer rounded-xl border border-indigo-400/20 bg-[linear-gradient(135deg,#4537d4_0%,#176de5_68%,#10bde8_135%)] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(40,74,210,0.20)] transition duration-150 hover:-translate-y-0.5 hover:brightness-105"
@@ -368,7 +371,7 @@ export default function ModuleToolbar({
             <span>Sort</span>
           </button>
 
-          {!hidePostSortIconStrip && (
+          {shouldShowViewModeControls && (
             <>
               <div className="mx-1.5 h-5 w-px bg-slate-200" />
 

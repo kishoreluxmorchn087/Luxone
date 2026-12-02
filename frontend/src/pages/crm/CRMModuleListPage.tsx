@@ -1,6 +1,7 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { CheckCircle2, AlertCircle } from "lucide-react";
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { copyToClipboard } from "../../lib/clipboard";
 import { apiRequest } from "../../api/client";
 import ModuleToolbar from "../../components/crm/ModuleToolbar";
@@ -24,8 +25,10 @@ import {
   TaskModal,
 } from "../../components/crm/CRMActionModals";
 import DashboardLayout from "../../components/layout/DashboardLayout";
-import { filterRecords, sortRecords } from "../../lib/shared/crmHelpers";
+import { distributeChartPercentages, filterRecords, sortRecords } from "../../lib/shared/crmHelpers";
 import type { CRMModuleConfig, CRMRecord } from "../../lib/shared/crmTypes";
+
+const CRM_CHART_COLORS = ["#2563eb", "#0ea5e9", "#14b8a6", "#f59e0b", "#8b5cf6", "#64748b"];
 
 type CRMModuleListPageProps<T extends CRMRecord> = {
   config: CRMModuleConfig<T>;
@@ -93,6 +96,7 @@ export default function CRMModuleListPage<T extends CRMRecord>({
 
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [viewMode, setViewMode] = useState<"list" | "table" | "grid" | "kanban" | "chart">("table");
   const [sortState, setSortState] = useState<{
     key: string;
     direction: "asc" | "desc";
@@ -156,6 +160,11 @@ export default function CRMModuleListPage<T extends CRMRecord>({
   const [activeModal, setActiveModal] = useState<ModalState>(null);
   const [activeRow, setActiveRow] = useState<T | null>(null);
   const isFilterOpen = filterOpen ?? !hideFilterSidebar;
+
+  useEffect(() => {
+    setViewMode("table");
+    setPage(1);
+  }, [config.module]);
 
   const handleSetHiddenColumns = (hidden: string[]) => {
     setHiddenColumns(hidden);
@@ -223,6 +232,50 @@ export default function CRMModuleListPage<T extends CRMRecord>({
 
     return output;
   }, [rows, visibleColumns, columnFilters, sidebarFilters, sortState]);
+
+  const groupingColumn = useMemo(
+    () =>
+      config.columns.find((column) => /status|stage|category|type|rating|source|owner/i.test(column.key)) ??
+      config.columns[0],
+    [config.columns]
+  );
+  const getGroupingValue = useCallback(
+    (row: T) =>
+      groupingColumn
+        ? String((row as Record<string, unknown>)[groupingColumn.key] ?? "").trim() || "Uncategorized"
+        : "All Records",
+    [groupingColumn]
+  );
+  const chartDistribution = useMemo(() => {
+    const counts = new Map<string, number>();
+    processedRows.forEach((row) => {
+      const group = getGroupingValue(row);
+      counts.set(group, (counts.get(group) ?? 0) + 1);
+    });
+
+    const sorted = [...counts.entries()].sort((left, right) => right[1] - left[1]);
+    const entries = sorted.slice(0, 5).map(([name, count]) => ({ name, count }));
+    const remaining = sorted.slice(5).reduce((total, [, count]) => total + count, 0);
+    if (remaining > 0) entries.push({ name: "Other", count: remaining });
+
+    const percentages = distributeChartPercentages(
+      entries.map((entry) => entry.count),
+      processedRows.length
+    );
+
+    return {
+      groupLabel: groupingColumn?.label ?? "Records",
+      data: entries.map((entry, index) => ({ ...entry, percentage: percentages[index] })),
+    };
+  }, [getGroupingValue, groupingColumn, processedRows]);
+  const kanbanGroups = useMemo(() => {
+    const counts = new Map<string, number>();
+    processedRows.forEach((row) => {
+      const group = getGroupingValue(row);
+      counts.set(group, (counts.get(group) ?? 0) + 1);
+    });
+    return [...counts.entries()].sort((left, right) => right[1] - left[1]);
+  }, [getGroupingValue, processedRows]);
 
   const paginatedRows = useMemo(() => {
     const start = (page - 1) * currentPageSize;
@@ -619,6 +672,12 @@ export default function CRMModuleListPage<T extends CRMRecord>({
           onToggleShowNotes={handleToggleShowNotes}
           showActivity={currentShowActivity}
           onToggleShowActivity={handleToggleShowActivity}
+          viewMode={viewMode}
+          onViewModeChange={(mode) => {
+            setViewMode(mode);
+            setPage(1);
+          }}
+          showViewModeControls
           sortState={sortState}
           moduleName={config.title}
         />
@@ -657,66 +716,263 @@ export default function CRMModuleListPage<T extends CRMRecord>({
                   <span className="text-sm font-medium">Loading {config.title ?? "records"}…</span>
                 </div>
               </div>
-            ) : <CRMTable
-              rows={paginatedRows}
-              columns={visibleColumns}
-              rowActions={config.rowActions}
-              selectedIds={selectedIds}
-              hiddenColumns={hiddenColumns}
-              pinnedColumn={pinnedColumn}
-              columnFilters={columnFilters}
-              showNotes={currentShowNotes}
-              showActivity={currentShowActivity}
-              showActivityActions={showActivityActions}
-              showActionsColumn={showActionsColumn}
-              density={density}
-              onToggleAll={(checked) => {
-                if (!checked) {
-                  setSelectedIds([]);
-                  return;
-                }
-                setSelectedIds(paginatedRows.map((row) => row.id));
-              }}
-              onToggleRow={(id, checked) => {
-                if (!checked) {
-                  setSelectedIds((prev) => prev.filter((item) => item !== id));
-                  return;
-                }
+            ) : (
+              <>
+                {viewMode === "table" && (
+                  <CRMTable
+                    rows={paginatedRows}
+                    columns={visibleColumns}
+                    rowActions={config.rowActions}
+                    selectedIds={selectedIds}
+                    hiddenColumns={hiddenColumns}
+                    pinnedColumn={pinnedColumn}
+                    columnFilters={columnFilters}
+                    showNotes={currentShowNotes}
+                    showActivity={currentShowActivity}
+                    showActivityActions={showActivityActions}
+                    showActionsColumn={showActionsColumn}
+                    density={density}
+                    onToggleAll={(checked) => {
+                      if (!checked) {
+                        setSelectedIds([]);
+                        return;
+                      }
+                      setSelectedIds(paginatedRows.map((row) => row.id));
+                    }}
+                    onToggleRow={(id, checked) => {
+                      if (!checked) {
+                        setSelectedIds((prev) => prev.filter((item) => item !== id));
+                        return;
+                      }
 
-                setSelectedIds((prev) =>
-                  prev.includes(id) ? prev : [...prev, id]
-                );
-              }}
-              onOpenRow={handleOpenRow}
-              onOpenNotes={(row) => openModal("note", row)}
-              onActivityBadgeClick={(row) => openModal("activity-detail", row)}
-              onOpenActivityAction={(row, actionKey) => {
-                if (actionKey === "create-task") openModal("task", row);
-                if (actionKey === "create-meeting") openModal("meeting", row);
-                if (actionKey === "schedule-call") openModal("schedule-call", row);
-                if (actionKey === "log-call") openModal("log-call", row);
-              }}
-              onRowAction={handleRowAction}
-              onSortColumn={(columnKey, direction) =>
-                setSortState({ key: columnKey, direction })
-              }
-              onToggleHideColumn={(columnKey) => {
-                const next = hiddenColumns.includes(columnKey)
-                  ? hiddenColumns.filter((item) => item !== columnKey)
-                  : [...hiddenColumns, columnKey];
-                handleSetHiddenColumns(next);
+                      setSelectedIds((prev) =>
+                        prev.includes(id) ? prev : [...prev, id]
+                      );
+                    }}
+                    onOpenRow={handleOpenRow}
+                    onOpenNotes={(row) => openModal("note", row)}
+                    onActivityBadgeClick={(row) => openModal("activity-detail", row)}
+                    onOpenActivityAction={(row, actionKey) => {
+                      if (actionKey === "create-task") openModal("task", row);
+                      if (actionKey === "create-meeting") openModal("meeting", row);
+                      if (actionKey === "schedule-call") openModal("schedule-call", row);
+                      if (actionKey === "log-call") openModal("log-call", row);
+                    }}
+                    onRowAction={handleRowAction}
+                    onSortColumn={(columnKey, direction) =>
+                      setSortState({ key: columnKey, direction })
+                    }
+                    onToggleHideColumn={(columnKey) => {
+                      const next = hiddenColumns.includes(columnKey)
+                        ? hiddenColumns.filter((item) => item !== columnKey)
+                        : [...hiddenColumns, columnKey];
+                      handleSetHiddenColumns(next);
 
-                if (pinnedColumn === columnKey) {
-                  handleSetPinnedColumn(null);
-                }
-              }}
-              onTogglePinColumn={(columnKey) =>
-                handleSetPinnedColumn(pinnedColumn === columnKey ? null : columnKey)
-              }
-              onFilterColumn={(columnKey, value) =>
-                setColumnFilters((prev) => ({ ...prev, [columnKey]: value }))
-              }
-            />}
+                      if (pinnedColumn === columnKey) {
+                        handleSetPinnedColumn(null);
+                      }
+                    }}
+                    onTogglePinColumn={(columnKey) =>
+                      handleSetPinnedColumn(pinnedColumn === columnKey ? null : columnKey)
+                    }
+                    onFilterColumn={(columnKey, value) =>
+                      setColumnFilters((prev) => ({ ...prev, [columnKey]: value }))
+                    }
+                  />
+                )}
+
+                {viewMode === "list" && (
+                  <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
+                    {paginatedRows.map((row) => {
+                      const values = row as Record<string, unknown>;
+                      const title = String(values[config.nameKey] || `Record #${row.id}`);
+                      const subtitle = String(values[config.subtitleKey] ?? "");
+                      const isSelected = selectedIds.includes(row.id);
+
+                      return (
+                        <div key={row.id} className="flex items-center gap-4 p-4 hover:bg-slate-50">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${title}`}
+                            checked={isSelected}
+                            onChange={(event) =>
+                              setSelectedIds((previous) =>
+                                event.target.checked
+                                  ? [...new Set([...previous, row.id])]
+                                  : previous.filter((item) => item !== row.id)
+                              )
+                            }
+                            className="h-4 w-4 rounded border-slate-300 text-blue-600"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleOpenRow(row)}
+                            className="min-w-0 flex-1 text-left"
+                          >
+                            <span className="block truncate font-semibold text-slate-900 hover:text-blue-600">{title}</span>
+                            <span className="mt-1 block truncate text-xs text-slate-500">{subtitle}</span>
+                          </button>
+                          <div className="hidden max-w-[50%] flex-wrap justify-end gap-x-4 gap-y-1 text-xs text-slate-500 md:flex">
+                            {visibleColumns
+                              .filter((column) => column.key !== config.nameKey && column.key !== config.subtitleKey)
+                              .slice(0, 3)
+                              .map((column) => (
+                                <span key={column.key} className="truncate">
+                                  {String(values[column.key] ?? "")}
+                                </span>
+                              ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {paginatedRows.length === 0 && (
+                      <p className="p-8 text-center text-sm text-slate-500">No records match the current filters.</p>
+                    )}
+                  </div>
+                )}
+
+                {viewMode === "grid" && (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {paginatedRows.map((row) => {
+                      const values = row as Record<string, unknown>;
+                      const title = String(values[config.nameKey] || `Record #${row.id}`);
+                      const subtitle = String(values[config.subtitleKey] ?? "");
+
+                      return (
+                        <button
+                          key={row.id}
+                          type="button"
+                          onClick={() => handleOpenRow(row)}
+                          className="rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-blue-400 hover:shadow-md"
+                        >
+                          <h3 className="truncate font-semibold text-slate-900">{title}</h3>
+                          <p className="mt-1 truncate text-sm text-slate-500">{subtitle}</p>
+                          <div className="mt-4 space-y-2 border-t border-slate-100 pt-3">
+                            {visibleColumns
+                              .filter((column) => column.key !== config.nameKey && column.key !== config.subtitleKey)
+                              .slice(0, 3)
+                              .map((column) => (
+                                <div key={column.key} className="flex justify-between gap-3 text-xs">
+                                  <span className="text-slate-500">{column.label}</span>
+                                  <span className="truncate font-medium text-slate-700">{String(values[column.key] ?? "-")}</span>
+                                </div>
+                              ))}
+                          </div>
+                        </button>
+                      );
+                    })}
+                    {paginatedRows.length === 0 && (
+                      <p className="col-span-full rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+                        No records match the current filters.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {viewMode === "kanban" && (
+                  kanbanGroups.length ? (
+                    <div className="flex gap-4 overflow-x-auto pb-2">
+                      {kanbanGroups.map(([group, count]) => (
+                        <section key={group} className="w-72 shrink-0 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                          <div className="mb-3 flex items-center justify-between">
+                            <h3 className="font-semibold text-slate-700">{group}</h3>
+                            <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-600">{count}</span>
+                          </div>
+                          <div className="space-y-2">
+                            {processedRows
+                              .filter((row) => getGroupingValue(row) === group)
+                              .map((row) => {
+                                const values = row as Record<string, unknown>;
+                                const title = String(values[config.nameKey] || `Record #${row.id}`);
+                                return (
+                                  <button
+                                    key={row.id}
+                                    type="button"
+                                    onClick={() => handleOpenRow(row)}
+                                    className="block w-full rounded-lg border border-slate-200 bg-white p-3 text-left shadow-sm hover:border-blue-400"
+                                  >
+                                    <span className="block truncate text-sm font-medium text-slate-800">{title}</span>
+                                    <span className="mt-1 block truncate text-xs text-slate-500">
+                                      {String(values[config.subtitleKey] ?? "")}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                          </div>
+                        </section>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+                      No records match the current filters.
+                    </div>
+                  )
+                )}
+
+                {viewMode === "chart" && (
+                  <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+                    <h3 className="text-lg font-semibold text-slate-900">{config.title} Distribution</h3>
+                    <p className="mt-1 text-sm text-slate-500">
+                      Records grouped by {chartDistribution.groupLabel.toLowerCase()}
+                    </p>
+                    {chartDistribution.data.length === 0 ? (
+                      <div className="flex min-h-64 items-center justify-center text-sm text-slate-500">
+                        No records match the current filters.
+                      </div>
+                    ) : (
+                      <div className="mt-5 grid items-center gap-6 md:grid-cols-[minmax(280px,360px)_1fr]">
+                        <div className="relative h-[300px] w-full">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <PieChart>
+                              <Pie
+                                data={chartDistribution.data}
+                                dataKey="count"
+                                nameKey="name"
+                                cx="50%"
+                                cy="50%"
+                                innerRadius={70}
+                                outerRadius={118}
+                                paddingAngle={3}
+                                stroke="#ffffff"
+                                strokeWidth={3}
+                              >
+                                {chartDistribution.data.map((entry, index) => (
+                                  <Cell
+                                    key={entry.name}
+                                    fill={CRM_CHART_COLORS[index % CRM_CHART_COLORS.length]}
+                                  />
+                                ))}
+                              </Pie>
+                              <Tooltip formatter={(value) => [`${value} records`, "Count"]} />
+                            </PieChart>
+                          </ResponsiveContainer>
+                          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                            <span className="text-2xl font-bold text-slate-800">{processedRows.length}</span>
+                            <span className="text-[11px] text-slate-500">TOTAL RECORDS</span>
+                          </div>
+                        </div>
+                        <div className="space-y-3">
+                          {chartDistribution.data.map((entry, index) => (
+                            <div key={entry.name} className="flex items-center justify-between gap-4 rounded-xl bg-slate-50 px-4 py-3">
+                              <div className="flex min-w-0 items-center gap-3">
+                                <span
+                                  className="h-3 w-3 shrink-0 rounded-full"
+                                  style={{ backgroundColor: CRM_CHART_COLORS[index % CRM_CHART_COLORS.length] }}
+                                />
+                                <span className="truncate text-sm font-medium text-slate-700">{entry.name}</span>
+                              </div>
+                              <span className="shrink-0 text-sm font-semibold text-slate-900">
+                                {entry.count} <span className="font-normal text-slate-500">({entry.percentage.toFixed(2)}%)</span>
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </section>
+                )}
+              </>
+            )}
 
             {!hideTable && !loading && processedRows.length > currentPageSize && (
               <CRMPagination
