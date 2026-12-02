@@ -1,4 +1,4 @@
-from datetime import time, timedelta
+from datetime import datetime, time, timedelta
 
 from django.contrib.auth import get_user_model
 from django.utils import timezone
@@ -144,6 +144,33 @@ class ReportDashboardTests(APITestCase):
         self.assertEqual(response.data["month_scorecard"]["contacts_added"], 2)
         self.assertEqual(response.data["risk"]["top_source"]["name"], "Advertisement")
         self.assertEqual(response.data["pipeline_health"]["won_deals"], 1)
+
+    def test_analytics_dashboard_filters_month_scorecard_by_requested_month(self):
+        previous_month_day = self.today.replace(day=1) - timedelta(days=1)
+        previous_month_timestamp = timezone.make_aware(
+            datetime.combine(previous_month_day, time(12, 0))
+        )
+        Lead.objects.filter(pk=self.lead.pk).update(created_at=previous_month_timestamp)
+        Contact.objects.filter(pk=self.contact.pk).update(created_at=previous_month_timestamp)
+
+        response = self.client.get(
+            "/api/dashboard/analytics/",
+            {"month": previous_month_day.strftime("%Y-%m")},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["month_scorecard"]["leads_created"], 1)
+        self.assertEqual(response.data["month_scorecard"]["contacts_added"], 1)
+        self.assertEqual(response.data["month_scorecard"]["deals_created"], 0)
+
+    def test_analytics_dashboard_rejects_invalid_month_parameter(self):
+        response = self.client.get(
+            "/api/dashboard/analytics/",
+            {"month": "2026-13"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("month", response.data)
 
     def test_my_requests_dashboard_includes_task_statuses_that_are_still_open(self):
         Task.objects.create(
