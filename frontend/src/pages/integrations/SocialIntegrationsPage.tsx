@@ -96,10 +96,12 @@ export default function SocialIntegrationsPage() {
 
   const [brandModalOpen, setBrandModalOpen] = useState(false);
   const [editingBrand, setEditingBrand] = useState<SocialBrand | null>(null);
+  const [deletingBrandId, setDeletingBrandId] = useState<number | null>(null);
 
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [accountDraft, setAccountDraft] = useState<AccountDraft>(defaultAccountDraft);
   const [accountError, setAccountError] = useState<ModalError>(null);
+  const [removingAccountId, setRemovingAccountId] = useState<number | null>(null);
 
   const [ruleModalOpen, setRuleModalOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<SocialLeadAutomationRule | null>(null);
@@ -438,6 +440,25 @@ export default function SocialIntegrationsPage() {
               setEditingBrand(brand);
               setBrandModalOpen(true);
             }}
+            onDeleteBrand={(brand) => {
+              if (!window.confirm(`Delete brand ${brand.brand_name}? All social accounts connected to it will also be deleted.`)) return;
+              setDeletingBrandId(brand.id);
+              void runAction(
+                () => integrationsApi.deleteSocialBrand(brand.id),
+                "Brand deleted successfully."
+              ).finally(() => setDeletingBrandId(null));
+            }}
+            deletingBrandId={deletingBrandId}
+            onRemoveAccount={(account) => {
+              const accountLabel = account.handle || account.account_name || "this social account";
+              if (!window.confirm(`Remove ${accountLabel}? Its saved connection and credentials will be deleted.`)) return;
+              setRemovingAccountId(account.id);
+              void runAction(
+                () => integrationsApi.deleteSocialAccount(account.id),
+                "Social account removed successfully."
+              ).finally(() => setRemovingAccountId(null));
+            }}
+            removingAccountId={removingAccountId}
             onConnectAccount={(brand, platform) =>
               openConnectModal(
                 brand,

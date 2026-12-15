@@ -14,6 +14,7 @@ from support.models import SupportCase
 from .models import (
     EmailProviderIntegration,
     EmailRecordLink,
+    OrganizationEmailAddress,
     SocialAccount,
     SocialBrand,
     SocialLeadAutomationRule,
@@ -22,6 +23,49 @@ from .models import (
 )
 from .services import create_synced_email_message, run_provider_sync
 from .utils import build_portal_tracking_key
+
+
+class OrganizationEmailAddressDeleteTests(APITestCase):
+    def setUp(self):
+        self.admin = get_user_model().objects.create_user(
+            email="organization-email-admin@example.com",
+            password="StrongPass123",
+            is_active=True,
+            is_admin=True,
+        )
+        self.email_address = OrganizationEmailAddress.objects.create(
+            display_name="Team",
+            email_address="team@example.com",
+            created_by=self.admin,
+        )
+        self.client.force_authenticate(self.admin)
+
+    def test_integration_admin_can_delete_organization_email(self):
+        response = self.client.delete(
+            f"/api/integrations/email/organization-emails/{self.email_address.pk}/"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(
+            OrganizationEmailAddress.objects.filter(pk=self.email_address.pk).exists()
+        )
+
+    def test_non_admin_cannot_delete_organization_email(self):
+        user = get_user_model().objects.create_user(
+            email="organization-email-user@example.com",
+            password="StrongPass123",
+            is_active=True,
+        )
+        self.client.force_authenticate(user)
+
+        response = self.client.delete(
+            f"/api/integrations/email/organization-emails/{self.email_address.pk}/"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(
+            OrganizationEmailAddress.objects.filter(pk=self.email_address.pk).exists()
+        )
 
 
 class EmailProviderValidationTests(APITestCase):
@@ -43,6 +87,7 @@ class EmailProviderValidationTests(APITestCase):
                 "display_name": "CRM",
             },
             format="json",
+            secure=True,
         )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
@@ -59,6 +104,7 @@ class EmailProviderValidationTests(APITestCase):
                 "display_name": "CRM",
             },
             format="json",
+            secure=True,
         )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
@@ -73,8 +119,10 @@ class EmailProviderValidationTests(APITestCase):
                 "protocol_type": EmailProviderIntegration.ProtocolType.IMAP,
                 "email_address": "user@yahoo.com",
                 "display_name": "CRM",
+                "access_token": "yahoo-app-password",
             },
             format="json",
+            secure=True,
         )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
@@ -85,6 +133,26 @@ class EmailProviderValidationTests(APITestCase):
                 email_address="user@yahoo.com",
             ).exists()
         )
+
+    def test_create_requires_access_token(self):
+        response = self.client.post(
+            "/api/integrations/email/providers/",
+            {
+                "provider_type": EmailProviderIntegration.ProviderType.YAHOO,
+                "protocol_type": EmailProviderIntegration.ProtocolType.IMAP,
+                "email_address": "user@yahoo.com",
+                "display_name": "CRM",
+            },
+            format="json",
+            secure=True,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.data["access_token"][0],
+            "App Password / Access Token is required.",
+        )
+        self.assertFalse(EmailProviderIntegration.objects.exists())
 
 
 class SocialAccountHandleValidationTests(APITestCase):

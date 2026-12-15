@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import CRMSectionCard from "../../components/crm/CRMSectionCard";
 import type { EmailComposeSetting, EmailProviderIntegration } from "../types";
 
+const DEFAULT_FONT_FAMILY = "Arial";
+const DEFAULT_FONT_SIZE = "14px";
+
 type Props = {
   value?: EmailComposeSetting | null;
   providers: EmailProviderIntegration[];
@@ -24,7 +27,12 @@ export default function ComposeSettingsForm({ value, providers, submitting = fal
     <CRMSectionCard
       title="Compose Settings"
       action={
-        <button type="button" disabled={submitting} onClick={() => onSubmit(form)} className="rounded-md bg-blue-600 px-3 py-2 text-xs font-medium text-white disabled:opacity-60">
+        <button
+          type="button"
+          disabled={submitting}
+          onClick={() => onSubmit({ ...form, default_font_family: DEFAULT_FONT_FAMILY, default_font_size: DEFAULT_FONT_SIZE })}
+          className="rounded-md bg-blue-600 px-3 py-2 text-xs font-medium text-white disabled:opacity-60"
+        >
           {submitting ? "Saving..." : "Save"}
         </button>
       }
@@ -32,11 +40,19 @@ export default function ComposeSettingsForm({ value, providers, submitting = fal
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="space-y-1 text-sm">
           <span className="text-slate-600">Default Font Family</span>
-          <input value={form.default_font_family || ""} onChange={(event) => setField("default_font_family", event.target.value)} className="w-full rounded-md border border-slate-300 px-3 py-2" />
+          <input
+            value={DEFAULT_FONT_FAMILY}
+            readOnly
+            className="w-full cursor-not-allowed rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600"
+          />
         </label>
         <label className="space-y-1 text-sm">
           <span className="text-slate-600">Default Font Size</span>
-          <input value={form.default_font_size || ""} onChange={(event) => setField("default_font_size", event.target.value)} className="w-full rounded-md border border-slate-300 px-3 py-2" />
+          <input
+            value={DEFAULT_FONT_SIZE}
+            readOnly
+            className="w-full cursor-not-allowed rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600"
+          />
         </label>
         <label className="space-y-1 text-sm">
           <span className="text-slate-600">Default From Address</span>
