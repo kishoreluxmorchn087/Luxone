@@ -1,5 +1,6 @@
 export const contactRelatedList = [
   "Notes",
+  "Links",
   "Services",
   "Connected Records",
   "Attachments",

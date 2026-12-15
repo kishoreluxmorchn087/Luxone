@@ -9,6 +9,7 @@ from accounts.models import Account
 from contacts.models import Contact
 from deals.models import Deal
 from integrations.models import EmailProviderIntegration
+from notes.models import CRMRecordLink
 
 from .models import Lead
 
@@ -95,6 +96,28 @@ class LeadDetailActionsTests(APITestCase):
         self.assertEqual(list_response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(list_response.data), 1)
         self.assertEqual(list_response.data[0]["note"], "Customer asked for a pricing follow-up.")
+
+    def test_links_endpoint_creates_and_lists_links(self):
+        create_response = self.client.post(
+            f"/api/leads/{self.lead.pk}/links",
+            {"label": "Company website", "url": "https://example.com"},
+            format="json",
+        )
+
+        self.assertEqual(create_response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(create_response.data["label"], "Company website")
+        self.assertTrue(
+            CRMRecordLink.objects.filter(
+                lead=self.lead,
+                created_by=self.user,
+                url="https://example.com",
+            ).exists()
+        )
+
+        list_response = self.client.get(f"/api/leads/{self.lead.pk}/links")
+        self.assertEqual(list_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(list_response.data), 1)
+        self.assertEqual(list_response.data[0]["url"], "https://example.com")
 
     @patch(
         "leads.views.create_outgoing_crm_email",
