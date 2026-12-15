@@ -60,6 +60,7 @@ def validate_social_handle(value):
 
 class EmailProviderIntegrationListSerializer(serializers.ModelSerializer):
     created_by_email = serializers.SerializerMethodField()
+    has_access_token = serializers.SerializerMethodField()
     email = serializers.EmailField(source="email_address", read_only=True)
     reply_to = serializers.EmailField(source="reply_to_address", read_only=True, allow_null=True)
     is_default = serializers.BooleanField(source="is_default_from", read_only=True)
@@ -93,6 +94,7 @@ class EmailProviderIntegrationListSerializer(serializers.ModelSerializer):
             "last_synced_at",
             "created_by",
             "created_by_email",
+            "has_access_token",
             "created_at",
             "updated_at",
         ]
@@ -100,14 +102,15 @@ class EmailProviderIntegrationListSerializer(serializers.ModelSerializer):
     def get_created_by_email(self, obj):
         return getattr(obj.created_by, "email", None) if obj.created_by else None
 
+    def get_has_access_token(self, obj):
+        return bool(obj.access_token)
+
 
 class EmailProviderIntegrationDetailSerializer(EmailProviderIntegrationListSerializer):
-    has_access_token = serializers.SerializerMethodField()
     has_refresh_token = serializers.SerializerMethodField()
 
     class Meta(EmailProviderIntegrationListSerializer.Meta):
         fields = EmailProviderIntegrationListSerializer.Meta.fields + [
-            "has_access_token",
             "has_refresh_token",
             "token_expiry",
             "imap_host",
@@ -117,9 +120,6 @@ class EmailProviderIntegrationDetailSerializer(EmailProviderIntegrationListSeria
             "smtp_use_tls",
             "smtp_use_ssl",
         ]
-
-    def get_has_access_token(self, obj):
-        return bool(obj.access_token)
 
     def get_has_refresh_token(self, obj):
         return bool(obj.refresh_token)
@@ -229,6 +229,12 @@ class EmailProviderIntegrationWriteSerializer(serializers.ModelSerializer):
 
         if not email:
             raise serializers.ValidationError({"email": "This field is required."})
+
+        access_token = data.get("access_token")
+        if self.instance is None and not (access_token and access_token.strip()):
+            raise serializers.ValidationError(
+                {"access_token": "App Password / Access Token is required."}
+            )
 
         queryset = EmailProviderIntegration.objects.all()
         if self.instance:
