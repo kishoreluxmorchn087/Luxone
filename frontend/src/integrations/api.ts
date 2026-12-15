@@ -135,6 +135,7 @@ export const integrationsApi = {
   listOrganizationEmails: (filters?: IntegrationFilters) => getList<OrganizationEmailAddress>("/integrations/email/organization-emails", filters),
   createOrganizationEmail: (payload: OrganizationEmailFormValues) => post<OrganizationEmailAddress>("/integrations/email/organization-emails", payload),
   updateOrganizationEmail: (id: number, payload: Partial<OrganizationEmailFormValues>) => patch<OrganizationEmailAddress>(`/integrations/email/organization-emails/${id}`, payload),
+  deleteOrganizationEmail: (id: number) => remove(`/integrations/email/organization-emails/${id}`),
   confirmOrganizationEmail: (id: number) => post<OrganizationEmailAddress>(`/integrations/email/organization-emails/${id}/confirm`),
 
   listCustomEmailFields: () => getList<CustomEmailFieldPreference>("/integrations/email/custom-email-fields"),

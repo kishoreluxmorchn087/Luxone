@@ -8,9 +8,18 @@ type Props = {
   onCreate: () => void;
   onEdit: (row: OrganizationEmailAddress) => void;
   onConfirm: (row: OrganizationEmailAddress) => void;
+  onDelete: (row: OrganizationEmailAddress) => void;
+  deletingId?: number | null;
 };
 
-export default function OrganizationEmailsTable({ rows, onCreate, onEdit, onConfirm }: Props) {
+export default function OrganizationEmailsTable({
+  rows,
+  onCreate,
+  onEdit,
+  onConfirm,
+  onDelete,
+  deletingId = null,
+}: Props) {
   return (
     <CRMSectionCard
       title="Organization Emails"
@@ -24,7 +33,7 @@ export default function OrganizationEmailsTable({ rows, onCreate, onEdit, onConf
             <thead className="bg-slate-50 text-slate-600">
               <tr>
                 {["Display Name", "Email Address", "Usage Scope", "Confirmation", "Authentication", "Actions"].map((header) => (
-                  <th key={header} className="px-3 py-2 font-medium">{header}</th>
+                  <th key={header} className={`px-3 py-2 font-medium ${header === "Actions" ? "w-px whitespace-nowrap" : ""}`}>{header}</th>
                 ))}
               </tr>
             </thead>
@@ -36,12 +45,20 @@ export default function OrganizationEmailsTable({ rows, onCreate, onEdit, onConf
                   <td className="px-3 py-3">{row.usage_scope.replace("_", " ")}</td>
                   <td className="px-3 py-3"><IntegrationStatusBadge label={getConfirmationStatusLabel(row.confirmation_status)} value={row.confirmation_status} /></td>
                   <td className="px-3 py-3"><IntegrationStatusBadge label={getAuthenticationStatusLabel(row.authentication_status)} value={row.authentication_status} /></td>
-                  <td className="px-3 py-3">
+                  <td className="w-px whitespace-nowrap px-2 py-3">
                     <div className="flex gap-2">
                       <button type="button" onClick={() => onEdit(row)} className="rounded-md border border-slate-200 px-3 py-1.5 text-xs text-slate-700">Edit</button>
                       {row.confirmation_status === "pending" ? (
                         <button type="button" onClick={() => onConfirm(row)} className="rounded-md border border-blue-200 px-3 py-1.5 text-xs text-blue-700">Confirm</button>
                       ) : null}
+                      <button
+                        type="button"
+                        onClick={() => onDelete(row)}
+                        disabled={deletingId === row.id}
+                        className="rounded-md border border-rose-200 px-3 py-1.5 text-xs text-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {deletingId === row.id ? "Deleting..." : "Delete"}
+                      </button>
                     </div>
                   </td>
                 </tr>
