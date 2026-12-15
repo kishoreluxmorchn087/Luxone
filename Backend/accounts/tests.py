@@ -10,6 +10,7 @@ from contacts.models import Contact
 from deals.models import Deal, DealStage
 from integrations.models import EmailProviderIntegration, SyncedEmailMessage
 from inventory.models import Invoice, Quote, SalesOrder
+from notes.models import CRMRecordLink
 from support.models import SupportCase
 
 from .models import Account
@@ -147,3 +148,25 @@ class AccountRelatedModuleFlagsTests(APITestCase):
             "The configured email provider is missing live sending credentials. "
             "Add its SMTP/app-password credentials in Email Integrations, then try again.",
         )
+
+    def test_account_links_endpoint_creates_and_lists_links(self):
+        create_response = self.client.post(
+            f"/api/accounts/{self.account_without_records.pk}/links",
+            {"label": "Account website", "url": "https://example.com/account"},
+            format="json",
+        )
+
+        self.assertEqual(create_response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(
+            CRMRecordLink.objects.filter(
+                account=self.account_without_records,
+                created_by=self.user,
+                url="https://example.com/account",
+            ).exists()
+        )
+
+        list_response = self.client.get(
+            f"/api/accounts/{self.account_without_records.pk}/links"
+        )
+        self.assertEqual(list_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(list_response.data[0]["label"], "Account website")

@@ -53,6 +53,7 @@ export default function ContactsPage() {
       config={contactModuleConfig}
       rows={rows}
       loading={loading}
+      showGlobalSearch
       showNotes={false}
       showActivity={false}
       showActionsColumn={false}

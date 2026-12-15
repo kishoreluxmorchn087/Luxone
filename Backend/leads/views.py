@@ -24,8 +24,8 @@ from integrations.services import (
     get_user_default_email_provider,
 )
 from integrations.models import IntegrationLeadSourceEvent
-from notes.models import LeadNote
-from notes.serializers import LeadNoteSerializer
+from notes.models import CRMRecordLink, LeadNote
+from notes.serializers import CRMRecordLinkSerializer, LeadNoteSerializer
 
 from .filters import LeadFilter
 from .models import Lead
@@ -453,6 +453,18 @@ class LeadViewSet(viewsets.ModelViewSet):
             user=request.user,
         )
         return Response(LeadNoteSerializer(note).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["get", "post"], url_path="links")
+    def links(self, request, pk=None):
+        lead = self.get_object()
+        if request.method == "GET":
+            links = CRMRecordLink.objects.filter(lead=lead, is_active=True)
+            return Response(CRMRecordLinkSerializer(links, many=True).data)
+
+        serializer = CRMRecordLinkSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        link = serializer.save(lead=lead, created_by=request.user)
+        return Response(CRMRecordLinkSerializer(link).data, status=status.HTTP_201_CREATED)
 
     @swagger_auto_schema(
         method="post",

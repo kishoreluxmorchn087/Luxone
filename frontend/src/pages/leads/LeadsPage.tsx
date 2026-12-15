@@ -46,6 +46,7 @@ export default function LeadsPage() {
       config={leadModuleConfig}
       rows={rows}
       loading={loading}
+      showGlobalSearch
       showNotes={false}
       showActivity={true}
       showActivityActions={false}
