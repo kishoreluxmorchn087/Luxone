@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { CheckCircle2, AlertCircle } from "lucide-react";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { copyToClipboard } from "../../lib/clipboard";
 import { apiRequest } from "../../api/client";
@@ -39,6 +39,7 @@ type CRMModuleListPageProps<T extends CRMRecord> = {
   showActivity?: boolean;
   showActivityActions?: boolean;
   showActionsColumn?: boolean;
+  showGlobalSearch?: boolean;
   onDeleteRow?: (id: string) => Promise<void>;
   renderTopContent?: (context: {
     rows: T[];
@@ -87,6 +88,7 @@ export default function CRMModuleListPage<T extends CRMRecord>({
   showActivity = false,
   showActivityActions = true,
   showActionsColumn = true,
+  showGlobalSearch = false,
   onDeleteRow,
   renderTopContent,
   hideFilterSidebar = false,
@@ -156,6 +158,7 @@ export default function CRMModuleListPage<T extends CRMRecord>({
 
   const [columnFilters, setColumnFilters] = useState<Partial<Record<string, string>>>({});
   const [sidebarFilters, setSidebarFilters] = useState<Record<string, string | string[]>>({});
+  const [globalSearch, setGlobalSearch] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<ModalState>(null);
   const [activeRow, setActiveRow] = useState<T | null>(null);
@@ -219,8 +222,14 @@ export default function CRMModuleListPage<T extends CRMRecord>({
   );
 
   const processedRows = useMemo(() => {
-    const combined = { ...columnFilters, ...sidebarFilters };
-    let output = filterRecords(rows, visibleColumns, combined);
+    const combined: Partial<Record<string, string>> = {};
+    Object.entries(columnFilters).forEach(([key, value]) => {
+      if (value !== undefined) combined[key] = value;
+    });
+    Object.entries(sidebarFilters).forEach(([key, value]) => {
+      combined[key] = Array.isArray(value) ? value.join("\u001f") : value;
+    });
+    let output = filterRecords(rows, config.columns, combined, globalSearch);
 
     if (sortState) {
       output = sortRecords(
@@ -231,7 +240,7 @@ export default function CRMModuleListPage<T extends CRMRecord>({
     }
 
     return output;
-  }, [rows, visibleColumns, columnFilters, sidebarFilters, sortState]);
+  }, [rows, config.columns, columnFilters, sidebarFilters, sortState, globalSearch]);
 
   const groupingColumn = useMemo(
     () =>
@@ -634,6 +643,16 @@ export default function CRMModuleListPage<T extends CRMRecord>({
         <ModuleToolbar
           viewName={config.subtitle}
           createButtonLabel={`Create ${config.title.slice(0, -1)}`}
+          globalSearch={showGlobalSearch ? globalSearch : undefined}
+          onGlobalSearchChange={
+            showGlobalSearch
+              ? (value) => {
+                  setGlobalSearch(value);
+                  setPage(1);
+                }
+              : undefined
+          }
+          globalSearchPlaceholder={`Search ${config.title.toLowerCase()}`}
           massDeleteLabel={
             ["accounts", "leads", "deals", "contacts"].includes(config.module)
               ? "Delete"

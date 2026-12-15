@@ -53,6 +53,7 @@ export default function AccountsPage() {
       config={accountModuleConfig}
       rows={rows}
       loading={loading}
+      showGlobalSearch
       showNotes={false}
       showActivity={false}
       showActionsColumn={false}

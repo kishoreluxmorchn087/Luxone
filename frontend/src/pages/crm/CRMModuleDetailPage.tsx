@@ -5,6 +5,9 @@ import CRMDetailHeader from "../../components/crm/CRMDetailHeader";
 import CRMEmptyState from "../../components/crm/CRMEmptyState";
 import CRMInfoGrid from "../../components/crm/CRMInfoGrid";
 import CRMRelatedList from "../../components/crm/CRMRelatedList";
+import CRMRecordLinksSection, {
+  type CRMRecordLinkModule,
+} from "../../components/crm/CRMRecordLinksSection";
 import CRMSectionCard from "../../components/crm/CRMSectionCard";
 import CRMTabs from "../../components/crm/CRMTabs";
 import CRMTimeline from "../../components/crm/CRMTimeline";
@@ -22,6 +25,7 @@ import type {
   Case,
   ConnectedRecord,
   CRMModuleConfig,
+  CRMModule,
   CRMRecord,
   Deal,
   EmailRecord,
@@ -36,6 +40,10 @@ import type {
   TimelineItem,
 } from "../../lib/shared/crmTypes";
 import type { RelatedModule } from "../../lib/api/documentsApi";
+
+function isCRMRecordLinkModule(module: CRMModule): module is CRMRecordLinkModule {
+  return module === "leads" || module === "contacts" || module === "accounts";
+}
 
 type CRMDetailData = {
   notes: Note[];
@@ -712,6 +720,14 @@ export default function CRMModuleDetailPage<T extends CRMRecord>({
         </div>
       ) : (
         <CRMEmptyState message="No invoices available." />
+      );
+    }
+
+    if (type === "links" && isCRMRecordLinkModule(config.module)) {
+      return record?.id ? (
+        <CRMRecordLinksSection module={config.module} recordId={record.id} />
+      ) : (
+        <CRMEmptyState message="Record not available." />
       );
     }
 

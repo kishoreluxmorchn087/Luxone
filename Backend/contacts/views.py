@@ -11,6 +11,8 @@ from rest_framework.response import Response
 from deals.models import Deal
 from deals.serializers import DealListSerializer
 from accounts.models import Account
+from notes.models import CRMRecordLink
+from notes.serializers import CRMRecordLinkSerializer
 from integrations.services import (
     create_outgoing_crm_email,
     email_send_error_detail,
@@ -451,6 +453,18 @@ class ContactViewSet(viewsets.ModelViewSet):
             ContactNoteSerializer(note).data,
             status=status.HTTP_201_CREATED,
         )
+
+    @action(detail=True, methods=["get", "post"], url_path="links")
+    def links(self, request, pk=None):
+        contact = self.get_object()
+        if request.method == "GET":
+            links = CRMRecordLink.objects.filter(contact=contact, is_active=True)
+            return Response(CRMRecordLinkSerializer(links, many=True).data)
+
+        serializer = CRMRecordLinkSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        link = serializer.save(contact=contact, created_by=request.user)
+        return Response(CRMRecordLinkSerializer(link).data, status=status.HTTP_201_CREATED)
 
     # Create Task
 
