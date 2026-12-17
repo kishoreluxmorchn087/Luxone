@@ -8,7 +8,6 @@ import {
   Search,
   Check,
   RotateCcw,
-  Layers,
 } from "lucide-react";
 import CRMModalBase from "./CRMModalBase";
 
@@ -179,7 +178,7 @@ export default function CRMPageSettingsModal({
   return (
     <CRMModalBase
       open={open}
-      title={`Page Settings — ${viewName}`}
+      title={`${activeTab === "views" ? "Manage Views" : "Page Settings"} — ${viewName}`}
       maxWidthClassName="max-w-2xl"
       onClose={onClose}
       footer={
@@ -218,49 +217,38 @@ export default function CRMPageSettingsModal({
     >
       <div className="space-y-4">
         {/* Navigation Tabs */}
-        <div className="flex border-b border-slate-200">
-          <button
-            type="button"
-            onClick={() => setActiveTab("columns")}
-            className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition ${
-              activeTab === "columns"
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700"
-            }`}
-          >
-            <Columns3 size={16} />
-            <span>Visible Columns</span>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
-              {visibleCount}/{columns.length}
-            </span>
-          </button>
+        {activeTab !== "views" && (
+          <div className="flex border-b border-slate-200">
+            <button
+              type="button"
+              onClick={() => setActiveTab("columns")}
+              className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition ${
+                activeTab === "columns"
+                  ? "border-blue-600 text-blue-600"
+                  : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700"
+              }`}
+            >
+              <Columns3 size={16} />
+              <span>Visible Columns</span>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+                {visibleCount}/{columns.length}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab("table")}
-            className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition ${
-              activeTab === "table"
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700"
-            }`}
-          >
-            <SlidersHorizontal size={16} />
-            <span>Table & Pagination</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("views")}
-            className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition ${
-              activeTab === "views"
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700"
-            }`}
-          >
-            <Layers size={16} />
-            <span>Manage Views</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("table")}
+              className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition ${
+                activeTab === "table"
+                  ? "border-blue-600 text-blue-600"
+                  : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700"
+              }`}
+            >
+              <SlidersHorizontal size={16} />
+              <span>Table & Pagination</span>
+            </button>
+          </div>
+        )}
 
         {/* Tab 1: Visible Columns */}
         {activeTab === "columns" && (

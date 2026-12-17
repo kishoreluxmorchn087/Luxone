@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CheckCircle2, FileText, Search } from "lucide-react";
+import { ArrowLeft, CheckCircle2, FileText, Search } from "lucide-react";
 import DashboardLayout from "../layout/DashboardLayout";
 import { apiRequest } from "../../api/client";
 import { formatDateForDisplay, getDatePickerBounds, isDateWithinBounds, parseDateInput } from "../../lib/dateUtils";
@@ -1290,9 +1290,20 @@ export default function CRMImportPage({
       <div className="h-full overflow-hidden bg-[#f5f7fb]">
         <div className="border-b border-[#d9e1ef] bg-[#f7f9fc] px-6 py-3">
           <div className="flex items-center justify-between">
-            <h1 className="text-[16px] font-semibold text-[#1f2d3d]">
-              {moduleLabel}
-            </h1>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => navigate(backPath)}
+                aria-label={`Back to ${moduleLabel}`}
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
+              >
+                <ArrowLeft size={16} />
+                Back
+              </button>
+              <h1 className="text-[16px] font-semibold text-[#1f2d3d]">
+                {moduleLabel}
+              </h1>
+            </div>
           </div>
         </div>
 

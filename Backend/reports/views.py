@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, timedelta
 
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -260,7 +260,22 @@ class AnalyticsDashboardView(APIView):
     def get(self, request):
         today = timezone.localdate()
         yesterday = today - timedelta(days=1)
-        start_month = today.replace(day=1)
+        requested_month = request.query_params.get("month")
+        if requested_month:
+            try:
+                year_text, month_text = requested_month.split("-")
+                start_month = date(int(year_text), int(month_text), 1)
+                if requested_month != start_month.strftime("%Y-%m"):
+                    raise ValueError
+            except (TypeError, ValueError):
+                return Response(
+                    {"month": "Enter a valid month in YYYY-MM format."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        else:
+            start_month = today.replace(day=1)
+        next_month = (start_month + timedelta(days=32)).replace(day=1)
+        end_month = next_month - timedelta(days=1)
 
         chart_start = today - timedelta(days=6)
         lead_daily_counts = {
@@ -301,19 +316,24 @@ class AnalyticsDashboardView(APIView):
         won_today_qs = Deal.objects.filter(is_won=True, closing_date=today)
         pipeline_qs = Deal.objects.filter(is_closed=False)
         overdue_invoices_qs = Invoice.objects.filter(due_date__lt=today).exclude(status__iexact="paid")
-        leads_this_month_qs = Lead.objects.filter(created_at__date__gte=start_month)
+        leads_this_month_qs = Lead.objects.filter(created_at__date__range=(start_month, end_month))
         converted_leads_this_month_qs = leads_this_month_qs.filter(
             Q(converted_account__isnull=False)
             | Q(converted_contact__isnull=False)
             | Q(converted_deal__isnull=False)
         )
         leads_this_month = leads_this_month_qs.count()
-        contacts_this_month = Contact.objects.filter(created_at__date__gte=start_month).count()
-        deals_created_this_month = Deal.objects.filter(created_at__date__gte=start_month).count()
-        won_this_month = Deal.objects.filter(is_won=True, closing_date__gte=start_month).aggregate(
+        contacts_this_month = Contact.objects.filter(created_at__date__range=(start_month, end_month)).count()
+        deals_created_this_month = Deal.objects.filter(created_at__date__range=(start_month, end_month)).count()
+        won_this_month = Deal.objects.filter(
+            is_won=True,
+            closing_date__range=(start_month, end_month),
+        ).aggregate(
             revenue=Sum("amount"), count=Count("id")
         )
-        revenue_target_achieved = Invoice.objects.filter(invoice_date__gte=start_month).aggregate(total=Sum("grand_total"))["total"] or 0
+        revenue_target_achieved = Invoice.objects.filter(
+            invoice_date__range=(start_month, end_month)
+        ).aggregate(total=Sum("grand_total"))["total"] or 0
         pipeline_stats = pipeline_qs.aggregate(total=Sum("amount"), count=Count("id"))
         won_today_stats = won_today_qs.aggregate(total=Sum("amount"), count=Count("id"))
         stale_pipeline_stats = pipeline_qs.filter(updated_at__date__lt=today - timedelta(days=21)).aggregate(

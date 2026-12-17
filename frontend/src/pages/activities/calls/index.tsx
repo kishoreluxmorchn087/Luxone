@@ -125,6 +125,20 @@ function formatDisplayTime(timeStr: string) {
   return `${String(hour12).padStart(2, "0")}:${String(minutes).padStart(2, "0")} ${period}`;
 }
 
+function getCallEndTime(startTime: string, durationMinutes: string, durationSeconds: string) {
+  const [hours, minutes] = startTime.split(":").map(Number);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return "";
+
+  const duration =
+    Math.max(0, Number(durationMinutes) || 0) * 60 +
+    Math.max(0, Number(durationSeconds) || 0);
+  if (duration === 0) return "";
+
+  const totalSeconds = ((hours * 3600 + minutes * 60 + duration) % 86400 + 86400) % 86400;
+  const endMinutes = Math.floor(totalSeconds / 60);
+  return `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}`;
+}
+
 function emptyFormValues(variant: "schedule" | "log"): CallFormValues {
   return {
     callForType: "Contact",
@@ -386,6 +400,10 @@ function CallFormModal({
       : formValues.relatedToType === "Deal"
         ? deals
         : [];
+  const callEndTime =
+    formValues.status === "Completed"
+      ? getCallEndTime(formValues.startTime, formValues.durationMinutes, formValues.durationSeconds)
+      : "";
 
   const handleSubmit = () => {
     if (!validateDatePickerInputs()) return;
@@ -478,22 +496,34 @@ function CallFormModal({
         </FormRow>
       )}
 
-      <FormRow label="Call Start Time">
-        <div className="flex gap-2">
-          <DatePicker
-            required
-            value={formValues.startDate}
-            onChange={(startDate) => setFormValues((current) => ({ ...current, startDate }))}
-            className="flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm outline-none"
-          />
+      <FormRow label="Call Date">
+        <DatePicker
+          required
+          value={formValues.startDate}
+          onChange={(startDate) => setFormValues((current) => ({ ...current, startDate }))}
+          className="h-[38px] w-full rounded-md border border-slate-300 px-3 text-sm outline-none focus:border-blue-500"
+        />
+      </FormRow>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormRow label="Call Start Time">
           <input
             type="time"
             value={formValues.startTime}
             onChange={(event) => setFormValues((current) => ({ ...current, startTime: event.target.value }))}
-            className="flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm outline-none"
+            className="h-[38px] w-full rounded-md border border-slate-300 px-3 text-sm outline-none focus:border-blue-500"
           />
-        </div>
-      </FormRow>
+        </FormRow>
+        <FormRow label="Call End Time">
+          <input
+            type="time"
+            value={callEndTime}
+            readOnly
+            className="h-[38px] w-full rounded-md border border-slate-300 bg-slate-50 px-3 text-sm outline-none"
+          />
+          <p className="mt-1 text-xs text-slate-500">End time appears after the call is completed.</p>
+        </FormRow>
+      </div>
 
       <FormRow label="Subject">
         <input

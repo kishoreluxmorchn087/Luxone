@@ -14,7 +14,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { AlertTriangle, ArrowUpRight, Building2, CircleDollarSign, Clock3, Funnel, RefreshCw, Target, Users } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Building2, ChevronLeft, ChevronRight, CircleDollarSign, Clock3, Funnel, RefreshCw, Target, Users } from "lucide-react";
 import DashboardLayout from "../components/layout/DashboardLayout";
 import CRMSectionCard from "../components/crm/CRMSectionCard";
 import { getAnalyticsDashboard, type AnalyticsDashboardResponse } from "../lib/api/dashboardApi";
@@ -98,8 +98,18 @@ function formatLastUpdated(value?: string | null, now = Date.now()) {
   return `Updated ${hours}h ago`;
 }
 
-function monthLabel(date = new Date()) {
-  return date.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+function monthKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function shiftMonth(month: string, delta: number) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return monthKey(new Date(year, monthNumber - 1 + delta, 1));
+}
+
+function monthLabel(month: string) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return new Date(year, monthNumber - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 }
 
 function MetricCard({
@@ -184,22 +194,29 @@ function LegendPill({ label, color }: { label: string; color: string }) {
 
 export default function AnalyticsPage() {
   const navigate = useNavigate();
-  const [initialCache] = useState(() => readDashboardCache<AnalyticsDashboardResponse>(ANALYTICS_CACHE_KEY, ANALYTICS_CACHE_TTL_MS));
-  const [loading, setLoading] = useState(!initialCache?.state);
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    const now = new Date();
+    return monthKey(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+  });
+  const currentMonth = monthKey(new Date());
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const now = useLiveNow();
-  const [state, setState] = useState<AnalyticsDashboardResponse>(initialCache?.state || EMPTY_STATE);
+  const [state, setState] = useState<AnalyticsDashboardResponse>(EMPTY_STATE);
   const refreshInProgressRef = useRef(false);
 
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
-    const hasCachedState = Boolean(initialCache?.state);
+    const cacheKey = `${ANALYTICS_CACHE_KEY}:${selectedMonth}`;
+    const cachedState = readDashboardCache<AnalyticsDashboardResponse>(cacheKey, ANALYTICS_CACHE_TTL_MS)?.state;
+    const hasCachedState = Boolean(cachedState);
     const isManualRefresh = refreshKey > 0;
     let delayTimer: number | undefined;
 
+    setState(cachedState || EMPTY_STATE);
     if (hasCachedState && !isManualRefresh) {
       setLoading(false);
       setRefreshing(false);
@@ -225,12 +242,13 @@ export default function AnalyticsPage() {
             isManualRefresh ? 0 : 5 * 60 * 1000,
             controller.signal,
             isManualRefresh,
+            selectedMonth,
           ),
           minDelayPromise,
         ]);
         if (!active) return;
         setState(nextState);
-        writeDashboardCache(ANALYTICS_CACHE_KEY, nextState);
+        writeDashboardCache(cacheKey, nextState);
         refreshLiveNow();
       } catch (loadError) {
         if (!active || controller.signal.aborted) return;
@@ -253,7 +271,7 @@ export default function AnalyticsPage() {
       }
       controller.abort();
     };
-  }, [initialCache?.state, refreshKey]);
+  }, [refreshKey, selectedMonth]);
 
   const analytics = useMemo(() => {
     const currentLeadTarget = Math.max(10, state.month_scorecard.leads_created + 3);
@@ -315,7 +333,28 @@ export default function AnalyticsPage() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-medium text-slate-700">{monthLabel()}</div>
+              <div className="inline-flex items-center gap-1 rounded-2xl border border-slate-200 bg-slate-50 px-2 py-1">
+                <button
+                  type="button"
+                  aria-label="Previous month"
+                  onClick={() => setSelectedMonth((month) => shiftMonth(month, -1))}
+                  className="rounded-xl p-1.5 text-slate-600 transition hover:bg-white hover:text-slate-900"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <span className="min-w-[136px] px-1 text-center text-sm font-medium text-slate-700">
+                  {monthLabel(selectedMonth)}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Next month"
+                  disabled={selectedMonth >= currentMonth}
+                  onClick={() => setSelectedMonth((month) => shiftMonth(month, 1))}
+                  className="rounded-xl p-1.5 text-slate-600 transition hover:bg-white hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
               <button
                 type="button"
                 disabled={loading || refreshing}
@@ -380,7 +419,9 @@ export default function AnalyticsPage() {
                 <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-[#7548b9] shadow-sm"><Target className="h-5 w-5" /></div>
               </div>
               <div className="mt-4 text-3xl font-semibold tracking-tight text-slate-950">{analytics.leadConversionRate}%</div>
-              <div className="mt-2 text-sm leading-6 text-slate-500">{analytics.leadsThisMonth} leads created this month, {analytics.contactsThisMonth} contacts added.</div>
+              <div className="mt-2 text-sm leading-6 text-slate-500">
+                {analytics.leadsThisMonth} leads created in {monthLabel(selectedMonth)}, {analytics.contactsThisMonth} contacts added.
+              </div>
               <div className="mt-auto pt-4 text-sm font-medium text-slate-700">Useful signal for funnel quality</div>
             </button>
 
@@ -404,7 +445,7 @@ export default function AnalyticsPage() {
         </div>
 
         <div className="grid items-stretch gap-4 xl:grid-cols-[1.15fr_1fr]">
-          <CRMSectionCard title="Lead Generation Target" subtitle={`Live progress for ${monthLabel()}`}>
+          <CRMSectionCard title="Lead Generation Target" subtitle={`Live progress for ${monthLabel(selectedMonth)}`}>
             <div className="grid items-stretch gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
               <div className="h-[240px]">
                 {loading ? (
@@ -421,7 +462,7 @@ export default function AnalyticsPage() {
                 )}
               </div>
               <div className="space-y-4 rounded-3xl bg-slate-50 p-5">
-                <div className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Current Month Scorecard</div>
+                <div className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">{monthLabel(selectedMonth)} Scorecard</div>
                 <ScoreRow label="Leads Created" value={analytics.leadsThisMonth} />
                 <ScoreRow label="Contacts Added" value={analytics.contactsThisMonth} />
                 <ScoreRow label="Deals Created" value={analytics.dealsCreatedThisMonth} />

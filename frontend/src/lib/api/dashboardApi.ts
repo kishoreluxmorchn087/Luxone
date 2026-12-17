@@ -92,8 +92,12 @@ export function getAnalyticsDashboard(
   cacheTtlMs = 5 * 60 * 1000,
   signal?: AbortSignal,
   forceFresh = false,
+  month?: string,
 ) {
-  return apiRequest<AnalyticsDashboardResponse>("/dashboard/analytics/", {
+  const path = month
+    ? `/dashboard/analytics/?month=${encodeURIComponent(month)}`
+    : "/dashboard/analytics/";
+  return apiRequest<AnalyticsDashboardResponse>(path, {
     cacheTtlMs,
     signal,
     forceFresh,

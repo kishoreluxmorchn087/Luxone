@@ -20,6 +20,8 @@ from integrations.models import EmailRecordLink, SyncedEmailMessage
 from contacts.models import Contact
 from deals.models import Deal
 from inventory.models import Invoice, Quote, SalesOrder
+from notes.models import CRMRecordLink
+from notes.serializers import CRMRecordLinkSerializer
 from support.models import SupportCase
 
 from .filters import AccountFilter
@@ -441,6 +443,18 @@ class AccountViewSet(viewsets.ModelViewSet):
             user=request.user,
         )
         return Response(AccountNoteSerializer(note).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["get", "post"], url_path="links")
+    def links(self, request, pk=None):
+        account = self.get_object()
+        if request.method == "GET":
+            links = CRMRecordLink.objects.filter(account=account, is_active=True)
+            return Response(CRMRecordLinkSerializer(links, many=True).data)
+
+        serializer = CRMRecordLinkSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        link = serializer.save(account=account, created_by=request.user)
+        return Response(CRMRecordLinkSerializer(link).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["get", "post"], url_path="attachments")
     def attachments(self, request, pk=None):

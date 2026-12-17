@@ -116,13 +116,13 @@ export default function EmailIntegrationsPage() {
 
   const [providerModalOpen, setProviderModalOpen] = useState(false);
   const [editingProvider, setEditingProvider] = useState<EmailProviderIntegration | null>(null);
-  const [presetProviderType, setPresetProviderType] = useState<EmailProviderIntegration["provider_type"] | undefined>();
   const [providerSubmitting, setProviderSubmitting] = useState(false);
   const [syncingProviderId, setSyncingProviderId] = useState<number | null>(null);
   const [togglingSyncProviderId, setTogglingSyncProviderId] = useState<number | null>(null);
 
   const [organizationModalOpen, setOrganizationModalOpen] = useState(false);
   const [editingOrganizationEmail, setEditingOrganizationEmail] = useState<OrganizationEmailAddress | null>(null);
+  const [deletingOrganizationEmailId, setDeletingOrganizationEmailId] = useState<number | null>(null);
 
   const [relayModalOpen, setRelayModalOpen] = useState(false);
   const [editingRelay, setEditingRelay] = useState<EmailRelayServer | null>(null);
@@ -440,9 +440,8 @@ export default function EmailIntegrationsPage() {
     })();
   };
 
-  const openCreateProvider = (providerType?: EmailProviderIntegration["provider_type"]) => {
+  const openCreateProvider = () => {
     setEditingProvider(null);
-    setPresetProviderType(providerType);
     setProviderModalOpen(true);
   };
 
@@ -578,7 +577,6 @@ export default function EmailIntegrationsPage() {
             onCreate={openCreateProvider}
             onEdit={(provider) => {
               setEditingProvider(provider);
-              setPresetProviderType(undefined);
               setProviderModalOpen(true);
             }}
             onSync={(provider) => {
@@ -671,6 +669,17 @@ export default function EmailIntegrationsPage() {
                 setOrganizationModalOpen(true);
               }}
               onConfirm={(row) => void runAction(() => integrationsApi.confirmOrganizationEmail(row.id), "Organization email confirmed successfully.")}
+              onDelete={(row) => {
+                if (!window.confirm(`Delete organization email ${row.email_address}?`)) return;
+                setDeletingOrganizationEmailId(row.id);
+                void runAction(
+                  () => integrationsApi.deleteOrganizationEmail(row.id),
+                  "Organization email deleted successfully.",
+                  () => setOrganizationEmails((current) => current.filter((item) => item.id !== row.id)),
+                  false
+                ).finally(() => setDeletingOrganizationEmailId(null));
+              }}
+              deletingId={deletingOrganizationEmailId}
             />
           </div>
         </CRMSectionCard>
@@ -875,7 +884,6 @@ export default function EmailIntegrationsPage() {
         <EmailProviderForm
           open={providerModalOpen}
           initialValue={editingProvider}
-          presetProviderType={presetProviderType}
           submitting={providerSubmitting}
           onClose={() => setProviderModalOpen(false)}
           onSubmit={async (values: EmailProviderFormValues) => {

@@ -18,6 +18,9 @@ import CRMPageSettingsModal, { type DensityMode } from "./CRMPageSettingsModal";
 type ModuleToolbarProps = {
   viewName: string;
   createButtonLabel: string;
+  globalSearch?: string;
+  onGlobalSearchChange?: (value: string) => void;
+  globalSearchPlaceholder?: string;
   baseRoute?: string;
   importPrimaryLabel?: string;
   massDeleteLabel?: string;
@@ -31,6 +34,7 @@ type ModuleToolbarProps = {
   onMassAction?: (action: "mass-delete" | "mass-update") => void;
   viewMode?: "list" | "table" | "grid" | "kanban" | "chart";
   onViewModeChange?: (mode: "list" | "table" | "grid" | "kanban" | "chart") => void;
+  showViewModeControls?: boolean;
   tableViewFirst?: boolean;
   columns?: Array<{ key: string; label: string; minWidth?: string }>;
   hiddenColumns?: string[];
@@ -73,6 +77,9 @@ const defaultSortFields = [
 export default function ModuleToolbar({
   viewName,
   createButtonLabel,
+  globalSearch,
+  onGlobalSearchChange,
+  globalSearchPlaceholder,
   baseRoute,
   importPrimaryLabel,
   massDeleteLabel = "Mass Delete",
@@ -86,6 +93,7 @@ export default function ModuleToolbar({
   onMassAction,
   viewMode = "table",
   onViewModeChange,
+  showViewModeControls,
   tableViewFirst = false,
   columns,
   hiddenColumns,
@@ -167,6 +175,7 @@ export default function ModuleToolbar({
   const normalizedModuleName = singularModuleName.toLowerCase();
   const isDealsToolbar = normalizedModuleName === "deal";
   const hidePostSortIconStrip = ["lead", "contact", "account", "deal"].includes(normalizedModuleName);
+  const shouldShowViewModeControls = showViewModeControls ?? !hidePostSortIconStrip;
 
   const primaryActionClass = isDealsToolbar
     ? "cursor-pointer rounded-xl border border-indigo-400/20 bg-[linear-gradient(135deg,#4537d4_0%,#176de5_68%,#10bde8_135%)] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(40,74,210,0.20)] transition duration-150 hover:-translate-y-0.5 hover:brightness-105"
@@ -240,7 +249,7 @@ export default function ModuleToolbar({
 
   return (
     <>
-      <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-2">
         <div className="flex items-center gap-3">
           <button className="cursor-pointer rounded-md bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-700 transition duration-150 hover:bg-slate-200 hover:shadow-sm">
             {viewName}
@@ -291,7 +300,17 @@ export default function ModuleToolbar({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {onGlobalSearchChange && (
+            <input
+              type="search"
+              value={globalSearch ?? ""}
+              onChange={(event) => onGlobalSearchChange(event.target.value)}
+              placeholder={globalSearchPlaceholder ?? "Search"}
+              aria-label={globalSearchPlaceholder ?? "Search records"}
+              className="h-[38px] w-[240px] rounded-[6px] border border-[#cfd7e6] bg-white px-3 text-sm text-slate-700 outline-none focus:border-[#6d8dff]"
+            />
+          )}
           <button
             type="button"
             onClick={onCreateClick}
@@ -368,7 +387,7 @@ export default function ModuleToolbar({
             <span>Sort</span>
           </button>
 
-          {!hidePostSortIconStrip && (
+          {shouldShowViewModeControls && (
             <>
               <div className="mx-1.5 h-5 w-px bg-slate-200" />
 

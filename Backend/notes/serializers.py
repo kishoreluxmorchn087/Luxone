@@ -1,6 +1,13 @@
 from rest_framework import serializers
 
-from .models import LeadNote
+from .models import CRMRecordLink, LeadNote
+
+
+class CRMRecordLinkSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CRMRecordLink
+        fields = ["id", "label", "url", "created_at"]
+        read_only_fields = ["id", "created_at"]
 
 
 class LeadNoteSerializer(serializers.ModelSerializer):

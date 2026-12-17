@@ -7,11 +7,21 @@ type Props = {
   accounts: SocialAccount[];
   onConnect: (platform: SocialPlatform, account?: SocialAccount) => void;
   onDisconnect: (account: SocialAccount) => void;
+  onRemove: (account: SocialAccount) => void;
+  removingAccountId?: number | null;
   onSync?: (account: SocialAccount) => void;
   onFacebookOAuthConnect?: (account: SocialAccount) => void;
 };
 
-export default function SocialAccountsConnectCard({ accounts, onConnect, onDisconnect, onSync, onFacebookOAuthConnect }: Props) {
+export default function SocialAccountsConnectCard({
+  accounts,
+  onConnect,
+  onDisconnect,
+  onRemove,
+  removingAccountId = null,
+  onSync,
+  onFacebookOAuthConnect,
+}: Props) {
   const platforms: SocialPlatform[] = ["x", "facebook"];
 
   return (
@@ -28,7 +38,7 @@ export default function SocialAccountsConnectCard({ accounts, onConnect, onDisco
                 </div>
                 {account?.is_connected ? <IntegrationStatusBadge label="Connected" value="active" /> : <IntegrationStatusBadge label="Disconnected" value="inactive" />}
               </div>
-              <div className="mt-4 flex gap-2">
+              <div className="mt-4 flex flex-wrap gap-2">
                 <button type="button" onClick={() => onConnect(platform, account)} className="rounded-md border border-slate-200 px-3 py-2 text-xs text-slate-700">
                   {account ? "Edit Account" : `Connect ${getPlatformLabel(platform)}`}
                 </button>
@@ -52,6 +62,16 @@ export default function SocialAccountsConnectCard({ accounts, onConnect, onDisco
                 ) : null}
                 {account?.is_connected ? (
                   <button type="button" onClick={() => onDisconnect(account)} className="rounded-md border border-rose-200 px-3 py-2 text-xs text-rose-700">Disconnect</button>
+                ) : null}
+                {account ? (
+                  <button
+                    type="button"
+                    onClick={() => onRemove(account)}
+                    disabled={removingAccountId === account.id}
+                    className="rounded-md border border-rose-200 px-3 py-2 text-xs text-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {removingAccountId === account.id ? "Removing..." : "Remove"}
+                  </button>
                 ) : null}
               </div>
             </div>

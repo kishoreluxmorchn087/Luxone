@@ -14,7 +14,8 @@ type ProviderField =
   | "protocol_type"
   | "email_address"
   | "display_name"
-  | "reply_to_address";
+  | "reply_to_address"
+  | "access_token";
 
 type ProviderFieldErrors = Partial<Record<ProviderField, string>>;
 
@@ -27,24 +28,28 @@ type SubmitResult = {
 type Props = {
   open: boolean;
   initialValue?: EmailProviderIntegration | null;
-  presetProviderType?: IntegrationProviderType;
   submitting?: boolean;
   onClose: () => void;
   onSubmit: (values: EmailProviderFormValues) => Promise<SubmitResult>;
 };
 
-const emptyValues: EmailProviderFormValues = {
-  provider_type: "gmail",
-  protocol_type: "imap_oauth",
+type FormValues = Omit<EmailProviderFormValues, "provider_type" | "protocol_type"> & {
+  provider_type: IntegrationProviderType | "";
+  protocol_type: EmailProviderFormValues["protocol_type"] | "";
+};
+
+const emptyValues: FormValues = {
+  provider_type: "",
+  protocol_type: "",
   email_address: "",
   display_name: "",
   reply_to_address: "",
-  is_active: true,
+  is_active: false,
   is_default_from: false,
-  sync_enabled: true,
+  sync_enabled: false,
   sales_inbox_enabled: false,
   instant_notification_enabled: false,
-  crm_sync_enabled: true,
+  crm_sync_enabled: false,
   access_token: "",
   refresh_token: "",
   token_expiry: "",
@@ -53,17 +58,17 @@ const emptyValues: EmailProviderFormValues = {
 export default function EmailProviderForm({
   open,
   initialValue,
-  presetProviderType,
   submitting = false,
   onClose,
   onSubmit,
 }: Props) {
-  const [values, setValues] = useState<EmailProviderFormValues>(emptyValues);
+  const [values, setValues] = useState<FormValues>(emptyValues);
   const [errors, setErrors] = useState<ProviderFieldErrors>({});
   const [formError, setFormError] = useState<string>("");
   const [isAccessTokenVisible, setIsAccessTokenVisible] = useState(false);
   const formId = useId();
   const fieldRefs = useRef<Partial<Record<ProviderField, HTMLElement | null>>>({});
+  const requiresAccessToken = !initialValue || !initialValue.has_access_token;
 
   useEffect(() => {
     if (initialValue) {
@@ -84,18 +89,15 @@ export default function EmailProviderForm({
         token_expiry: initialValue.token_expiry || "",
       });
     } else {
-      setValues({
-        ...emptyValues,
-        provider_type: presetProviderType || emptyValues.provider_type,
-      });
+      setValues(emptyValues);
     }
     setErrors({});
     setFormError("");
-  }, [initialValue, open, presetProviderType]);
+  }, [initialValue, open]);
 
-  const setField = <K extends keyof EmailProviderFormValues>(
+  const setField = <K extends keyof FormValues>(
     key: K,
-    value: EmailProviderFormValues[K]
+    value: FormValues[K]
   ) => {
     setValues((current) => ({ ...current, [key]: value }));
     if (key in errors || key === "provider_type") {
@@ -124,13 +126,18 @@ export default function EmailProviderForm({
     () => () => {
       const nextErrors: ProviderFieldErrors = {};
 
+      if (!values.provider_type) {
+        nextErrors.provider_type = "Provider type is required";
+      }
+      if (!values.protocol_type) {
+        nextErrors.protocol_type = "Protocol type is required";
+      }
+
       if (!values.email_address.trim()) {
         nextErrors.email_address = "Email address is required";
-      } else if (!values.email_address.trim().toLowerCase().endsWith("@gmail.com")) {
-        nextErrors.email_address = "Email must end with @gmail.com";
       } else if (!isValidEmail(values.email_address)) {
         nextErrors.email_address = "Enter a valid email address";
-      } else if (!isValidEmailForProvider(values.email_address, values.provider_type)) {
+      } else if (values.provider_type && !isValidEmailForProvider(values.email_address, values.provider_type)) {
         nextErrors.email_address = `Enter an email address that matches ${getProviderLabel(values.provider_type)}`;
       }
 
@@ -138,16 +145,20 @@ export default function EmailProviderForm({
         nextErrors.display_name = "Display name is required";
       }
 
+      if (requiresAccessToken && !values.access_token?.trim()) {
+        nextErrors.access_token = "App Password / Access Token is required";
+      }
+
       const replyTo = values.reply_to_address.trim();
-      if (replyTo && !replyTo.toLowerCase().endsWith("@gmail.com")) {
-        nextErrors.reply_to_address = "Email must end with @gmail.com";
-      } else if (replyTo && !isValidEmail(replyTo)) {
+      if (replyTo && !isValidEmail(replyTo)) {
         nextErrors.reply_to_address = "Enter a valid email address";
+      } else if (replyTo && values.provider_type && !isValidEmailForProvider(replyTo, values.provider_type)) {
+        nextErrors.reply_to_address = `Enter an email address that matches ${getProviderLabel(values.provider_type)}`;
       }
 
       return nextErrors;
     },
-    [values]
+    [requiresAccessToken, values]
   );
 
   const applyFieldErrors = (nextErrors: ProviderFieldErrors, nextFormError = "") => {
@@ -166,12 +177,18 @@ export default function EmailProviderForm({
       applyFieldErrors(nextErrors);
       return;
     }
+    const providerType = values.provider_type;
+    const protocolType = values.protocol_type;
+    if (!providerType || !protocolType) return;
 
     const result = await onSubmit({
       ...values,
+      provider_type: providerType,
+      protocol_type: protocolType,
       email_address: values.email_address.trim(),
       display_name: values.display_name.trim(),
       reply_to_address: values.reply_to_address.trim(),
+      access_token: initialValue && !values.access_token?.trim() ? undefined : values.access_token,
     });
 
     if (!result.success) {
@@ -222,28 +239,32 @@ export default function EmailProviderForm({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="space-y-1 text-sm">
-            <span className="text-slate-600">Provider Type</span>
+            <span className="text-slate-600">Provider Type <span className="text-rose-500">*</span></span>
             <select
+              required
               ref={(element) => {
                 fieldRefs.current.provider_type = element;
               }}
               value={values.provider_type}
               onChange={(event) =>
-                setField("provider_type", event.target.value as IntegrationProviderType)
+                setField("provider_type", event.target.value as FormValues["provider_type"])
               }
-              className={inputClassName("provider_type")}
+              className={`${inputClassName("provider_type")} ${values.provider_type ? "text-slate-900" : "text-slate-400"}`}
             >
+              <option value="" disabled>Select provider type</option>
               {providerOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
               ))}
             </select>
+            {renderFieldError("provider_type")}
           </label>
 
           <label className="space-y-1 text-sm">
-            <span className="text-slate-600">Protocol Type</span>
+            <span className="text-slate-600">Protocol Type <span className="text-rose-500">*</span></span>
             <select
+              required
               ref={(element) => {
                 fieldRefs.current.protocol_type = element;
               }}
@@ -251,21 +272,23 @@ export default function EmailProviderForm({
               onChange={(event) =>
                 setField(
                   "protocol_type",
-                  event.target.value as EmailProviderFormValues["protocol_type"]
+                  event.target.value as FormValues["protocol_type"]
                 )
               }
-              className={inputClassName("protocol_type")}
+              className={`${inputClassName("protocol_type")} ${values.protocol_type ? "text-slate-900" : "text-slate-400"}`}
             >
+              <option value="" disabled>Select protocol type</option>
               {protocolOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
               ))}
             </select>
+            {renderFieldError("protocol_type")}
           </label>
 
           <label className="space-y-1 text-sm">
-            <span className="text-slate-600">Email Address</span>
+            <span className="text-slate-600">Email Address <span className="text-rose-500">*</span></span>
             <input
               type="email"
               id={`${formId}-provider-email-address`}
@@ -284,8 +307,9 @@ export default function EmailProviderForm({
           </label>
 
           <label className="space-y-1 text-sm">
-            <span className="text-slate-600">Display Name</span>
+            <span className="text-slate-600">Display Name <span className="text-rose-500">*</span></span>
             <input
+              required
               ref={(element) => {
                 fieldRefs.current.display_name = element;
               }}
@@ -326,7 +350,7 @@ export default function EmailProviderForm({
                 checked={Boolean(values[key as keyof EmailProviderFormValues])}
                 onChange={(event) =>
                   setField(
-                    key as keyof EmailProviderFormValues,
+                    key as keyof FormValues,
                     event.target.checked as never
                   )
                 }
@@ -336,17 +360,24 @@ export default function EmailProviderForm({
           ))}
 
           <label className="space-y-1 text-sm sm:col-span-2">
-            <span className="text-slate-600">App Password / Access Token</span>
+            <span className="text-slate-600">
+              App Password / Access Token{" "}
+              {requiresAccessToken ? <span className="text-rose-500">*</span> : null}
+            </span>
             <div className="relative">
               <input
                 type={isAccessTokenVisible ? "text" : "password"}
                 id={`${formId}-provider-access-token`}
                 name="provider_access_token"
                 autoComplete="new-password"
+                required={requiresAccessToken}
+                ref={(element) => {
+                  fieldRefs.current.access_token = element;
+                }}
                 value={values.access_token || ""}
                 onChange={(event) => setField("access_token", event.target.value)}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 pr-10 outline-none transition focus:border-blue-500"
-                placeholder="Required for live inbox sync"
+                className={`${inputClassName("access_token")} pr-10`}
+                placeholder={initialValue?.has_access_token ? "Leave blank to keep saved credentials" : "Required for live inbox sync"}
               />
               <button
                 type="button"
@@ -358,6 +389,7 @@ export default function EmailProviderForm({
                 {isAccessTokenVisible ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
+            {renderFieldError("access_token")}
           </label>
 
           <label className="space-y-1 text-sm sm:col-span-2">

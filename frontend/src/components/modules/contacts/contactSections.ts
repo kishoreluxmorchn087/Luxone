@@ -45,5 +45,6 @@ export const contactSections: CRMDetailSection<ContactRecord>[] = [
   { id: "emails-section", title: "Emails", type: "emails" },
   { id: "social-section", title: "Social", type: "social" },
   { id: "notes-section", title: "Notes", type: "notes" },
+  { id: "links-section", title: "Links", type: "links" },
   { id: "connected-records-section", title: "Connected Records", type: "connected-records" },
 ];
