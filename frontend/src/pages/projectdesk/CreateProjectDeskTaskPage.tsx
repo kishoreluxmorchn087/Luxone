@@ -238,8 +238,11 @@ export default function CreateProjectDeskTaskPage() {
               </div>
 
               <div>
-                <label className="mb-2 block text-sm font-medium text-slate-700">Task Title</label>
+                <label className="mb-2 block text-sm font-medium text-slate-700">
+                  Task Title <span className="text-rose-500" aria-hidden="true">*</span>
+                </label>
                 <input
+                  required
                   className={inputCls}
                   value={form.title}
                   onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))}
