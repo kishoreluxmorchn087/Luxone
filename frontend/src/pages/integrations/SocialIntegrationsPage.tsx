@@ -45,8 +45,8 @@ type AccountDraft = {
 };
 
 type RuleDraft = {
-  platform: SocialPlatform;
-  trigger_type: SocialTriggerType;
+  platform: SocialPlatform | "";
+  trigger_type: SocialTriggerType | "";
   action_type: "create_lead" | "create_case";
   is_active: boolean;
   assign_to_user: string;
@@ -63,8 +63,8 @@ const defaultAccountDraft: AccountDraft = {
 };
 
 const defaultRuleDraft: RuleDraft = {
-  platform: "x",
-  trigger_type: "mention",
+  platform: "",
+  trigger_type: "",
   action_type: "create_lead",
   is_active: true,
   assign_to_user: "",
@@ -354,6 +354,16 @@ export default function SocialIntegrationsPage() {
     const assignToTeam = ruleDraft.assign_to_team.trim();
     const qualificationLogicText = ruleDraft.qualification_logic_text.trim();
 
+    if (!ruleDraft.platform) {
+      setRuleError("Please select a platform.");
+      return;
+    }
+
+    if (!ruleDraft.trigger_type) {
+      setRuleError("Please select a trigger type.");
+      return;
+    }
+
     if (qualificationLogicText) {
       try {
         JSON.parse(qualificationLogicText);
@@ -365,8 +375,8 @@ export default function SocialIntegrationsPage() {
 
     setRuleError(null);
     const payload = {
-      platform: ruleDraft.platform,
-      trigger_type: ruleDraft.trigger_type,
+      platform: ruleDraft.platform as SocialPlatform,
+      trigger_type: ruleDraft.trigger_type as SocialTriggerType,
       action_type: ruleDraft.action_type,
       is_active: ruleDraft.is_active,
       assign_to_user: assignToUser ? Number(assignToUser) : null,
@@ -696,17 +706,21 @@ export default function SocialIntegrationsPage() {
           ) : null}
           <div className="grid gap-4 md:grid-cols-2">
             <label className="space-y-1 text-sm">
-              <span className="text-slate-600">Platform</span>
+              <span className="text-slate-600">
+                Platform <span className="text-rose-600">*</span>
+              </span>
               <select
+                required
                 value={ruleDraft.platform}
                 onChange={(event) =>
                   setRuleDraft((previous) => ({
                     ...previous,
-                    platform: event.target.value as SocialPlatform,
+                    platform: event.target.value as SocialPlatform | "",
                   }))
                 }
                 className="w-full rounded-md border border-slate-300 px-3 py-2"
               >
+                <option value="">Select Platform</option>
                 {socialPlatformOptions.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
@@ -715,17 +729,21 @@ export default function SocialIntegrationsPage() {
               </select>
             </label>
             <label className="space-y-1 text-sm">
-              <span className="text-slate-600">Trigger Type</span>
+              <span className="text-slate-600">
+                Trigger Type <span className="text-rose-600">*</span>
+              </span>
               <select
+                required
                 value={ruleDraft.trigger_type}
                 onChange={(event) =>
                   setRuleDraft((previous) => ({
                     ...previous,
-                    trigger_type: event.target.value as SocialTriggerType,
+                    trigger_type: event.target.value as SocialTriggerType | "",
                   }))
                 }
                 className="w-full rounded-md border border-slate-300 px-3 py-2"
               >
+                <option value="">Select Trigger Type</option>
                 {automationTriggerOptions.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
