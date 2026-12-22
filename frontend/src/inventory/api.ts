@@ -423,6 +423,7 @@ function normalizeQuotes(items: any[]): InventoryListRecord[] {
 function normalizeSalesOrders(items: any[]): InventoryListRecord[] {
   return items.map((item) => ({
     id: asString(item.id),
+    customerNo: asString(item.customer_no),
     subject: asString(item.subject),
     owner: asString(item.owner_email),
     status: asString(item.status),

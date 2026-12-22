@@ -54,6 +54,8 @@ export type SolutionListItem = {
   solutionTitle: string;
   status: string;
   question: string;
+  answer?: string;
+  resolutionSteps?: string;
   owner: string;
   productName: string;
   noOfComments: number;

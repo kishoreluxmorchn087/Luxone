@@ -28,6 +28,41 @@ type InventoryListPageProps = {
 
 const INVENTORY_CHART_COLORS = ["#ec4899", "#f97316", "#facc15", "#14b8a6", "#6366f1", "#8b5cf6"];
 
+const INVENTORY_SEARCH_CONFIG: Record<InventoryModuleKey, { placeholder: string; keys: string[] }> = {
+  products: {
+    placeholder: "Search product name, SKU, category...",
+    keys: ["productName", "productCode", "productCategory"],
+  },
+  "price-books": {
+    placeholder: "Search price book name...",
+    keys: ["name"],
+  },
+  quotes: {
+    placeholder: "Search quote number, customer, subject...",
+    keys: ["id", "accountName", "contactName", "subject"],
+  },
+  "sales-orders": {
+    placeholder: "Search order number, customer name...",
+    keys: ["id", "customerNo", "accountName", "contactName"],
+  },
+  "purchase-orders": {
+    placeholder: "Search PO number, vendor name...",
+    keys: ["poNumber", "id", "vendorName"],
+  },
+  invoices: {
+    placeholder: "Search invoice number, customer name...",
+    keys: ["id", "accountName", "contactName"],
+  },
+  vendors: {
+    placeholder: "Search vendor name, email, phone...",
+    keys: ["vendorName", "email", "phone"],
+  },
+  configurator: {
+    placeholder: "Search configurator name...",
+    keys: ["name", "targetModule"],
+  },
+};
+
 export function distributeChartPercentages(counts: number[], total: number): number[] {
   return calculateChartPercentages(counts, total);
 }
@@ -96,6 +131,7 @@ function sampleDocument(moduleKey: "invoices" | "purchase-orders"): InventoryDet
 export default function InventoryListPage({ moduleKey }: InventoryListPageProps) {
   const meta = getInventoryMeta(moduleKey);
   const sortConfig = useMemo(() => getInventorySortConfig(moduleKey), [moduleKey]);
+  const searchConfig = INVENTORY_SEARCH_CONFIG[moduleKey];
   const navigate = useNavigate();
   const [rows, setRows] = useState<CRMRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -150,6 +186,7 @@ export default function InventoryListPage({ moduleKey }: InventoryListPageProps)
 
   useEffect(() => {
     setSortState(null);
+    setGlobalSearch("");
     setPage(1);
     setViewMode("table");
   }, [moduleKey]);
@@ -161,7 +198,13 @@ export default function InventoryListPage({ moduleKey }: InventoryListPageProps)
 
   const processedRows = useMemo(() => {
     const combined = { ...sidebarFilters, ...columnFilters };
-    let output = filterRecords(rows, visibleColumns as unknown as CRMColumn<CRMRecord>[], combined, globalSearch);
+    let output = filterRecords(
+      rows,
+      visibleColumns as unknown as CRMColumn<CRMRecord>[],
+      combined,
+      globalSearch,
+      searchConfig.keys
+    );
     const seenIds = new Set<string>();
     output = output.filter((row) => {
       if (seenIds.has(row.id)) return false;
@@ -172,7 +215,7 @@ export default function InventoryListPage({ moduleKey }: InventoryListPageProps)
       output = sortRecords(output, sortState.key as keyof CRMRecord & string, sortState.direction);
     }
     return output;
-  }, [rows, visibleColumns, sidebarFilters, columnFilters, sortState, globalSearch]);
+  }, [rows, visibleColumns, sidebarFilters, columnFilters, sortState, globalSearch, searchConfig.keys]);
 
   const chartDistribution = useMemo(() => {
     const categoryFields: Partial<Record<InventoryModuleKey, string[]>> = {
@@ -293,6 +336,12 @@ export default function InventoryListPage({ moduleKey }: InventoryListPageProps)
         <ModuleToolbar
           viewName={meta.title}
           createButtonLabel={meta.createLabel}
+          globalSearch={globalSearch}
+          onGlobalSearchChange={(value) => {
+            setGlobalSearch(value);
+            setPage(1);
+          }}
+          globalSearchPlaceholder={searchConfig.placeholder}
           massDeleteLabel="Delete"
           baseRoute={meta.baseRoute}
           importPrimaryLabel={meta.importLabel}
