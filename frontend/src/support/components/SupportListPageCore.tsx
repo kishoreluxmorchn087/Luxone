@@ -16,12 +16,24 @@ const rowActions: CRMRowAction[] = [
   { key: "edit", label: "Edit" },
 ];
 
+const SUPPORT_SEARCH_CONFIG: Record<SupportModuleKey, { placeholder: string; keys: string[] }> = {
+  cases: {
+    placeholder: "Search case number, subject, contact...",
+    keys: ["caseNumber", "subject", "relatedTo"],
+  },
+  solutions: {
+    placeholder: "Search solution title or description...",
+    keys: ["solutionTitle", "question", "answer", "resolutionSteps"],
+  },
+};
+
 type Props = {
   moduleKey: SupportModuleKey;
 };
 
 export default function SupportListPageCore({ moduleKey }: Props) {
   const meta = supportModuleMeta[moduleKey];
+  const searchConfig = SUPPORT_SEARCH_CONFIG[moduleKey];
   const navigate = useNavigate();
   const [rows, setRows] = useState<CRMRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -62,6 +74,11 @@ export default function SupportListPageCore({ moduleKey }: Props) {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    setGlobalSearch("");
+    setPage(1);
+  }, [moduleKey]);
+
   const visibleColumns = useMemo(
     () => meta.rowColumns.filter((column) => !hiddenColumns.includes(column.key)),
     [hiddenColumns, meta.rowColumns]
@@ -69,12 +86,12 @@ export default function SupportListPageCore({ moduleKey }: Props) {
 
   const processedRows = useMemo(() => {
     const combined = { ...sidebarFilters, ...columnFilters };
-    let output = filterRecords(rows, visibleColumns as any, combined, globalSearch);
+    let output = filterRecords(rows, visibleColumns as any, combined, globalSearch, searchConfig.keys);
     if (sortState) {
       output = sortRecords(output as any, sortState.key as never, sortState.direction) as CRMRecord[];
     }
     return output;
-  }, [rows, visibleColumns, sidebarFilters, columnFilters, sortState]);
+  }, [rows, visibleColumns, sidebarFilters, columnFilters, sortState, globalSearch, searchConfig.keys]);
 
   const paginatedRows = useMemo(() => {
     const start = (page - 1) * 10;
@@ -87,6 +104,12 @@ export default function SupportListPageCore({ moduleKey }: Props) {
         <ModuleToolbar
           viewName={meta.title}
           createButtonLabel={meta.createLabel}
+          globalSearch={globalSearch}
+          onGlobalSearchChange={(value) => {
+            setGlobalSearch(value);
+            setPage(1);
+          }}
+          globalSearchPlaceholder={searchConfig.placeholder}
           massDeleteLabel="Delete"
           baseRoute={meta.baseRoute}
           importPrimaryLabel={meta.importLabel}

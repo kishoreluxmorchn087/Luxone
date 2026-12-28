@@ -32,6 +32,17 @@ export default function AppointmentsListPage() {
   const [sidebarFilters, setSidebarFilters] = useState<Record<string, string>>({});
   const [sortState, setSortState] = useState<{ key: string; direction: "asc" | "desc" } | null>(null);
   const [filterOpen, setFilterOpen] = useState(true);
+  const [globalSearch, setGlobalSearch] = useState("");
+
+  useEffect(() => {
+    const handleSearch = (event: Event) => {
+      const customEvent = event as CustomEvent<string>;
+      setGlobalSearch(customEvent.detail);
+      setPage(1);
+    };
+    window.addEventListener("topbar:search", handleSearch);
+    return () => window.removeEventListener("topbar:search", handleSearch);
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -58,10 +69,15 @@ export default function AppointmentsListPage() {
 
   const processedRows = useMemo(() => {
     const combined = { ...sidebarFilters, ...columnFilters };
-    let output = filterRecords(rows as CRMRecord[], visibleColumns as any, combined) as AppointmentRecord[];
+    let output = filterRecords(rows as CRMRecord[], visibleColumns as any, combined, globalSearch, [
+      "appointmentNumber",
+      "id",
+      "appointmentForDisplay",
+      "serviceName",
+    ]) as AppointmentRecord[];
     if (sortState) output = sortRecords(output as any, sortState.key as never, sortState.direction) as AppointmentRecord[];
     return output;
-  }, [rows, visibleColumns, sidebarFilters, columnFilters, sortState]);
+  }, [rows, visibleColumns, sidebarFilters, columnFilters, sortState, globalSearch]);
 
   const paginatedRows = useMemo(() => processedRows.slice((page - 1) * 10, page * 10), [page, processedRows]);
 
@@ -84,6 +100,12 @@ export default function AppointmentsListPage() {
         <ModuleToolbar
           viewName={meta.title}
           createButtonLabel={meta.createLabel}
+          globalSearch={globalSearch}
+          onGlobalSearchChange={(value) => {
+            setGlobalSearch(value);
+            setPage(1);
+          }}
+          globalSearchPlaceholder="Search appointment ID, customer, service..."
           massDeleteLabel="Delete"
           baseRoute={meta.baseRoute}
           showImportActions={false}

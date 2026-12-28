@@ -48,15 +48,18 @@ export function filterRecords<T extends CRMRecord>(
   rows: T[],
   columns: CRMColumn<T>[],
   filters: Partial<Record<string, string>>,
-  searchTerm?: string
+  searchTerm?: string,
+  searchKeys?: string[]
 ): T[] {
   const columnKeys = new Set(columns.map((c) => c.key));
   const normalizedSearch = (searchTerm ?? "").trim().toLowerCase();
 
   return rows.filter((row) => {
-    // 1. Global search term (across all visible columns)
+    // 1. Global search term (across configured searchKeys or visible columns)
     if (normalizedSearch) {
-      const matchesSearch = visibleColumnsMatch(row, columns, normalizedSearch);
+      const matchesSearch = searchKeys?.length
+        ? searchKeys.some((key) => String(findRowValue(row, key) ?? "").toLowerCase().includes(normalizedSearch))
+        : visibleColumnsMatch(row, columns, normalizedSearch);
       if (!matchesSearch) return false;
     }
 

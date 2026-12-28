@@ -59,10 +59,6 @@ const modulePathMap: Record<SupportModuleKey, string> = {
   solutions: "/support/solutions",
 };
 
-function toList<T>(payload: T[] | Paginated<T>): T[] {
-  return Array.isArray(payload) ? payload : payload.results;
-}
-
 function asString(value: unknown) {
   return value == null ? "" : String(value);
 }
@@ -234,6 +230,8 @@ function mapSolutionListItem(item: any): SolutionListItem {
     solutionTitle: asString(item.solution_title),
     status: asString(item.status),
     question: asString(item.question),
+    answer: asString(item.answer),
+    resolutionSteps: asString(item.resolution_steps),
     owner: asString(item.owner_email),
     productName: asString(item.product_name),
     noOfComments: asNumber(item.no_of_comments),
@@ -244,8 +242,22 @@ function mapSolutionListItem(item: any): SolutionListItem {
 }
 
 export async function getSupportList(moduleKey: SupportModuleKey): Promise<CRMRecord[]> {
-  const payload = await apiRequest<any[] | Paginated<any>>(modulePathMap[moduleKey]);
-  const items = toList(payload);
+  const items: any[] = [];
+  let page = 1;
+
+  while (page <= 1000) {
+    const payload = await apiRequest<any[] | Paginated<any>>(modulePathMap[moduleKey], {
+      query: { page },
+    });
+    if (Array.isArray(payload)) {
+      items.push(...payload);
+      break;
+    }
+    items.push(...payload.results);
+    if (!payload.next) break;
+    page += 1;
+  }
+
   return moduleKey === "cases"
     ? (items.map(mapCaseListItem) as SupportCaseRecord[])
     : (items.map(mapSolutionListItem) as SupportSolutionRecord[]);

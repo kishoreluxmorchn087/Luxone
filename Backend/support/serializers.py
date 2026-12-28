@@ -395,6 +395,8 @@ class SupportSolutionListSerializer(serializers.ModelSerializer):
             "solution_title",
             "status",
             "question",
+            "answer",
+            "resolution_steps",
             "owner",
             "owner_email",
             "source_case",

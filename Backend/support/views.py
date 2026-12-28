@@ -341,6 +341,7 @@ class SupportSolutionViewSet(SupportBaseMixin, viewsets.ModelViewSet):
         "status",
         "question",
         "answer",
+        "resolution_steps",
         "product__product_name",
         "owner__email",
     ]

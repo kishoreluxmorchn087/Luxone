@@ -417,8 +417,32 @@ export async function listTeamMembers(query = "", options?: { team?: string; ser
   );
 }
 
+async function fetchAllPages<T>(path: string, query?: Record<string, string | number>): Promise<T[]> {
+  if (query && "page" in query) {
+    return toList(await apiRequest<T[] | Paginated<T>>(path, { query }));
+  }
+
+  const items: T[] = [];
+  let page = 1;
+
+  while (page <= 1000) {
+    const payload = await apiRequest<T[] | Paginated<T>>(path, {
+      query: { ...(query || {}), page },
+    });
+    if (Array.isArray(payload)) {
+      items.push(...payload);
+      break;
+    }
+    items.push(...payload.results);
+    if (!(payload as { next?: string | null }).next) break;
+    page += 1;
+  }
+
+  return items;
+}
+
 export async function listServices(query?: Record<string, string | number>) {
-  return toList(await apiRequest<any[] | Paginated<any>>("/services/", { query })).map(mapService);
+  return (await fetchAllPages<any>("/services/", query)).map(mapService);
 }
 
 export async function getService(id: string) {
@@ -455,7 +479,7 @@ export async function listServiceMembers(id: string) {
 }
 
 export async function listAppointments(query?: Record<string, string | number>) {
-  return toList(await apiRequest<any[] | Paginated<any>>("/services/appointments/", { query })).map(mapAppointment);
+  return (await fetchAllPages<any>("/services/appointments/", query)).map(mapAppointment);
 }
 
 export async function getAppointmentsSummary(query?: Record<string, string | number>) {

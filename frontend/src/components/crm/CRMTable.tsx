@@ -221,6 +221,22 @@ export default function CRMTable<T extends CRMRecord>({
         </thead>
 
         <tbody className={variant === "default" ? "divide-y divide-slate-100" : ""}>
+          {rows.length === 0 ? (
+            <tr>
+              <td
+                colSpan={
+                  visibleColumns.length +
+                  2 +
+                  (showNotes ? 1 : 0) +
+                  (showActivity ? 1 : 0) +
+                  (showActionsColumn ? 1 : 0)
+                }
+                className="px-4 py-10 text-center text-sm text-slate-500"
+              >
+                No matching records found.
+              </td>
+            </tr>
+          ) : null}
           {rows.map((row) => (
             <tr key={row.id} className="group transition-colors duration-200 hover:bg-blue-50/30">
               <td className={`px-2 py-2 ${variant === "bordered" ? "border border-slate-300" : "relative"}`} onClick={(event) => event.stopPropagation()}>
